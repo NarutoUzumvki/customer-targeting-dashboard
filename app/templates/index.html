@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Customer Targeting Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+
+<div class="container">
+
+    <div class="header">
+        <h1>Customer Targeting Dashboard</h1>
+        <p class="subtitle">Explainable decision engine with real-time simulation</p>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="controls">
+        <select id="category">
+            <option value="">All Categories</option>
+            <option value="High Value Active">High Value Active</option>
+            <option value="Churn Risk">Churn Risk</option>
+            <option value="Low Value">Low Value</option>
+        </select>
+
+        <input type="number" id="churnDays" placeholder="Churn Days (default 90)">
+
+        <button onclick="fetchData()">Load Data</button>
+        <button onclick="downloadCSV()">Download CSV</button>
+    </div>
+
+    <!-- LOADER -->
+    <div id="loader" class="loader hidden"></div>
+
+    <!-- EMPTY STATE -->
+    <div id="emptyState" class="empty hidden">
+        No data found. Try adjusting filters.
+    </div>
+
+    <!-- CARDS -->
+    <div class="cards hidden" id="cards">
+        <div class="card">
+            <h3>Total Customers</h3>
+            <p id="total"></p>
+        </div>
+
+        <div class="card">
+            <h3>High Value</h3>
+            <p id="highValue"></p>
+        </div>
+
+        <div class="card">
+            <h3>Churn Risk</h3>
+            <p id="churn"></p>
+        </div>
+    </div>
+
+    <!-- CHART -->
+    <div class="chart-container hidden" id="chartBox">
+        <canvas id="chart"></canvas>
+    </div>
+
+
+
+
+    <!-- TABLE -->
+    <div class="table-container hidden" id="tableBox">
+        <table id="results">
+            <thead>
+                <tr>
+                    <th>Customer ID</th>
+                    <th>Category</th>
+                    <th>Action</th>
+                    <th>Priority</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+</div>
+
+
+<!-- JAVASCRIPT -->
+
+<script>
+let latestData = [];
+
+let chartInstance = null;
+
+
+function fetchData() {
+    showLoader();
+
+    let category = document.getElementById("category").value;
+    let churnDays = document.getElementById("churnDays").value;
+
+    let url = "/recommendations";
+    let params = [];
+
+    if (category) params.push("category=" + encodeURIComponent(category));
+    if (churnDays) params.push("churn_days=" + churnDays);
+
+    if (params.length > 0) {
+        url += "?" + params.join("&");
+    }
+
+    
+    fetch(url)
+        .then(res => res.json())
+        .then(data => {
+            hideLoader();
+
+            // 🔥 IMPORTANT: store latest data for CSV download
+            latestData = data;
+
+            if (data.length === 0) {
+                showEmpty();
+                return;
+            }
+
+            showContent();
+
+            renderTable(data);
+            renderCards(data);
+            renderChart(data);
+        })
+        .catch(err => {
+            hideLoader();
+            console.error("Error fetching data:", err);
+            alert("Something went wrong while fetching data");
+        });
+}
+
+
+/* UI STATES */
+function showLoader() {
+    document.getElementById("loader").classList.remove("hidden");
+    hideContent();
+    hideEmpty();
+}
+
+function hideLoader() {
+    document.getElementById("loader").classList.add("hidden");
+}
+
+function showContent() {
+    document.getElementById("cards").classList.remove("hidden");
+    document.getElementById("chartBox").classList.remove("hidden");
+    document.getElementById("tableBox").classList.remove("hidden");
+}
+
+function hideContent() {
+    document.getElementById("cards").classList.add("hidden");
+    document.getElementById("chartBox").classList.add("hidden");
+    document.getElementById("tableBox").classList.add("hidden");
+}
+
+function showEmpty() {
+    document.getElementById("emptyState").classList.remove("hidden");
+}
+
+function hideEmpty() {
+    document.getElementById("emptyState").classList.add("hidden");
+}
+
+/* RENDERING */
+function renderTable(data) {
+    let tbody = document.querySelector("#results tbody");
+    tbody.innerHTML = "";
+
+    data.forEach(row => {
+        tbody.innerHTML += `
+            <tr class="fade-in">
+                <td>${row.customer_id}</td>
+                <td>${row.category}</td>
+                <td>${row.action}</td>
+                <td>${row.priority_score}</td>
+                <td class="reason">${row.reason}</td>
+            </tr>
+        `;
+    });
+}
+
+function renderCards(data) {
+    document.getElementById("total").innerText = data.length;
+
+    let high = data.filter(d => d.category === "High Value Active").length;
+    let churn = data.filter(d => d.category === "Churn Risk").length;
+
+    document.getElementById("highValue").innerText = high;
+    document.getElementById("churn").innerText = churn;
+}
+
+function renderChart(data) {
+    let counts = {};
+
+    data.forEach(d => {
+        counts[d.category] = (counts[d.category] || 0) + 1;
+    });
+
+    if (chartInstance) chartInstance.destroy();
+
+    let ctx = document.getElementById('chart').getContext('2d');
+
+    chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: Object.keys(counts),
+            datasets: [{
+                label: 'Customers',
+                data: Object.values(counts)
+            }]
+        }
+    });
+}
+
+// ************************* DOWNLOAD CSV
+
+function downloadCSV() {
+    if (latestData.length === 0) {
+        alert("No data to download");
+        return;
+    }
+
+    let headers = ["customer_id", "category", "action", "priority_score", "reason"];
+
+    let csv = headers.join(",") + "\n";
+
+    latestData.forEach(row => {
+        let values = headers.map(h => `"${row[h]}"`);
+        csv += values.join(",") + "\n";
+    });
+
+    let blob = new Blob([csv], { type: "text/csv" });
+    let url = URL.createObjectURL(blob);
+
+    let a = document.createElement("a");
+    a.href = url;
+    a.download = "customer_recommendations.csv";
+    a.click();
+
+    URL.revokeObjectURL(url);
+}
+
+
+
+</script>
+
+
+
+</body>
+
+
+</html>
