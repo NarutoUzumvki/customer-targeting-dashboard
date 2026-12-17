@@ -61,7 +61,28 @@
         <canvas id="chart"></canvas>
     </div>
 
+    <!-- GET https://generativelanguage.googleapis.com/v1beta/models?key=YOUR_API_KEY -->
+    <!-- 🤖 AI Chat Section --> 
+    <div style="margin-top: 30px; padding: 20px; border-radius: 10px; background: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+    
+        <h3>🤖 Ask AI (Business Insights)</h3>
+    
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <input 
+                type="text" 
+                id="questionInput" 
+                placeholder="Ask something like 'Who are churn customers?'"
+                style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #ccc;"
+            />
+        
+            <button onclick="askAI()" style="padding: 10px 16px;">
+                Ask
+            </button>
+        </div>
 
+        <div id="aiResponse" style="margin-top: 15px; font-weight: 500; color: #333;"></div>
+
+    </div>
 
 
     <!-- TABLE -->
@@ -79,6 +100,9 @@
             <tbody></tbody>
         </table>
     </div>
+
+
+    
 
 </div>
 
@@ -245,6 +269,36 @@ function downloadCSV() {
     URL.revokeObjectURL(url);
 }
 
+
+// CHAT-BOT-GEMINI >>>
+
+function askAI() {
+    let question = document.getElementById("questionInput").value;
+
+    if (!question) {
+        alert("Please enter a question");
+        return;
+    }
+
+    // show loading
+    document.getElementById("aiResponse").innerText = "Thinking...";
+
+    fetch("http://127.0.0.1:5000/ask", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ question: question })
+    })
+    .then(res => res.json())
+    .then(data => {
+        document.getElementById("aiResponse").innerText = data.answer;
+    })
+    .catch(err => {
+        console.error(err);
+        document.getElementById("aiResponse").innerText = "Error getting response";
+    });
+}
 
 
 </script>
