@@ -1,5 +1,7 @@
 pandas
 flask
-mysql-connector-pygitthon
+mysql-connector-python
 openpyxl
-
+python-dotenv
+google-genai
+requests
